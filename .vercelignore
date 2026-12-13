@@ -1,0 +1,6 @@
+*.csv
+*.pdf
+*.ipynb
+assets
+README.md
+build.py

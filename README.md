@@ -1,74 +1,41 @@
-# Solar Power Generation Forecasting  
+<div align="center">
 
-This project predicts **AC Power output** from solar plants using machine learning. It integrates inverter-level generation data and plant-level weather sensor data collected from two solar plants in India over **34 days**.  
+![Solar Power Prediction using Machine Learning](assets/banner.svg)
 
-**Dataset:** [Solar Power Generation Data (Kaggle)](https://www.kaggle.com/datasets/anikannal/solar-power-generation-data)  
+[![Live on Vercel](https://img.shields.io/badge/Live_on-Vercel-103d38?style=for-the-badge&logo=vercel)](https://solar-power-prediction-amjad.vercel.app)
+[![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)](build.py)
+[![Jupyter](https://img.shields.io/badge/Jupyter-E86329?style=for-the-badge&logo=jupyter&logoColor=white)](AC-Power.ipynb)
+[![JavaScript](https://img.shields.io/badge/JavaScript-FFBF49?style=for-the-badge&logo=javascript&logoColor=103d38)](public/index.html)
 
-The pipeline covers data cleaning, feature engineering, model training, evaluation, and real-time forecasting.  
+**How closely can sunlight measurements explain a solar inverter’s AC output?**
 
----
+[Live dashboard](https://solar-power-prediction-amjad.vercel.app) · [Research notebook](AC-Power.ipynb) · [Project report](Project%20Report.pdf) · [Kaggle dataset](https://www.kaggle.com/datasets/anikannal/solar-power-generation-data)
 
-## Dataset Overview  
-- **Generation Data (Plant 1 & 2):** Inverter-level power generation.  
-- **Weather Data (Plant 1 & 2):** Environmental sensor measurements.  
+</div>
 
-**Key Features:**  
-- *Power & Yield:* `DC_POWER`, `AC_POWER`, `DAILY_YIELD`, `TOTAL_YIELD`  
-- *Weather Conditions:* `AMBIENT_TEMPERATURE`, `MODULE_TEMPERATURE`, `IRRADIATION`  
+## Dashboard
 
----
+Choose a plant and a day from June 8–17, 2020. Move across the chart or focus it and use the arrow keys to compare recorded and estimated AC power at 15-minute intervals.
 
-##  Workflow  
+[![Plant 1 on June 8, with recorded and estimated power curves and daily metrics](assets/dashboard.png)](https://solar-power-prediction-amjad.vercel.app)
 
-### 1. Data Preprocessing  
-- Merge generation and weather data by timestamp.  
-- Handle missing values (forward-fill).  
-- Convert timestamps and extract time-based features.  
+On June 8, Plant 1’s average output per reporting inverter peaked at **1,185.6 kW**. The estimated peak was **1,157.9 kW**. Across all 96 intervals, including nighttime, the mean absolute error was **13.5 kW**.
 
-### 2. Feature Engineering  
-- **Rolling Features:**  
-  - 1-hour mean & standard deviation  
-  - 3-hour maximum irradiation  
-- **Lag Features:** Previous interval values (DC power, irradiation).  
-- **Cumulative Features:** Daily yield progression.  
-- **Interaction Features:** Irradiation × Temperature.  
-- **Efficiency Metric:** `DC Power / Irradiation`.  
+## How the estimates work
 
-### 3. Model Training  
-Algorithms evaluated:  
-- Linear Regression  
-- Decision Tree  
-- Random Forest  
-- Gradient Boosting  
-- K-Nearest Neighbors (KNN)  
-- Neural Network (MLP)  
+| Component | Method |
+| --- | --- |
+| [Dashboard](build.py) | For each plant, the script matches weather and generation readings by timestamp. It averages power from the 15 most similar irradiation readings between May 15 and June 7 to estimate output for each later interval. |
+| [Notebook](AC-Power.ipynb) | Compares six regression models using weather, generation and time features. Random Forest achieved the highest validation R². |
 
-**Training Setup:**  
-- Data split: 70% train, 15% validation, 15% test  
-- Preprocessing: Imputation + Standard Scaling  
-- Metrics: **R² Score**, **RMSE**  
+The dashboard uses weather measured at the time of each reading. It shows historical estimates. Forecasting future output would require future weather inputs.
 
-### 4. Model Evaluation  
-- Select best model by validation R².  
-- Evaluation includes:  
-  - Scatter plots (Actual vs Predicted)  
-  - Time series comparison  
-  - Residual analysis  
+## Run locally
 
-### 5. Deployment  
-- Save artifacts: `best_model.pkl`, `scaler.pkl`, `imputer.pkl`, `feature_cols.pkl`.  
-- Supports **real-time predictions** with history buffer for lag/rolling features.  
-- Batch forecasting for short-term (few hours ahead) power prediction.  
+From the repository root, serve the included dashboard with Python 3.
 
----
+```bash
+python3 -m http.server 8000 --directory public
+```
 
-## Results  
-- **Best Model:** Random Forest (achieved highest R²).  
-- **Performance:** Strong alignment between predicted and actual AC power.  
-- **Visualization:** Predictions accurately follow solar generation trends.  
-
----
-
-## Final Output  
-- **Real-time AC power prediction**  
-- **Short-term AC power forecasting** (few hours ahead)  
+Open [localhost:8000](http://localhost:8000). To regenerate `public/data.json` from the four CSV files, run `python3 build.py`. Both commands use only the Python standard library.

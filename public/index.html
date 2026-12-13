@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar Power | Generation dashboard</title>
+<link rel="icon" href="sun.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f3;color:#103d38;font:15px Arial,sans-serif}
+header,section,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:white;padding:16px max(5%,(100% - 1080px)/2);border-bottom:1px solid #dde6df;font-size:20px}
+a{margin-left:auto;color:inherit;font-size:14px}
+main{width:90%;max-width:1080px;margin:40px auto}
+section,.row{justify-content:space-between}
+small{font-weight:bold;letter-spacing:2px;color:#007869}
+h1{font-size:clamp(30px,4vw,42px);letter-spacing:-1.6px;margin:8px 0}
+select,article,figure{border:1px solid #dce6df;border-radius:16px;background:white}
+select{padding:12px;border-radius:9px;color:inherit;font:bold 14px Arial}
+aside{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0 18px}
+article{padding:22px}
+article:first-child{background:#103d38;color:white}
+article:nth-child(2){background:#fff1cc}
+strong{display:block;font-size:32px;margin-top:14px}
+figure{margin:0;padding:24px}
+h2{font-size:21px;margin:0}
+p,footer{color:#526d68;line-height:1.6;font-size:14px}
+p{margin:6px 0}
+span{font-size:14px;font-weight:bold}
+span:before{content:"";display:inline-block;width:20px;border-top:3px solid #008876;vertical-align:middle;margin-right:7px}
+span+span:before{border-top:3px dashed #df8500}
+canvas{display:block;width:100%;height:290px;margin-top:16px}
+output{display:block;text-align:center;font-size:14px;margin-top:10px}
+footer{margin:18px 0}
+@media(max-width:720px){aside{grid-template-columns:1fr 1fr;gap:8px}article,figure{padding:14px}strong{font-size:24px}main{margin:24px auto}nav{gap:8px}article{font-size:13px}}
+</style>
+<header><img src="sun.svg" width="36" alt=""><b>Solar Power</b><a href="https://github.com/AmjadAzward/Solar-Power-Prediction-Using-Machine-Learning">View on GitHub ↗</a></header>
+<main>
+<section><div><small>INDIA / JUNE 2020</small><h1>Generation overview</h1></div>
+<nav><select id="plant" aria-label="Solar plant"><option>Plant 1</option><option>Plant 2</option></select>
+<select id="day" aria-label="Day"></select></nav></section>
+<aside></aside>
+<figure>
+<div class="row"><div><h2>AC power per inverter</h2><p>Mean across reporting inverters every 15 minutes</p></div>
+<nav><span>Recorded</span><span>Estimated</span></nav></div>
+<canvas tabindex="0" aria-label="AC power in kW. Use left and right arrow keys to inspect readings."></canvas>
+<output>Loading readings…</output>
+</figure>
+<footer>Estimates use measured irradiation and the 15 closest irradiation readings from May 15 to June 7. This historical comparison uses same-time weather data. Missing intervals appear as gaps.</footer>
+</main>
+<script type="module">
+const $ = selector => document.querySelector(selector)
+const plant = $('#plant'), day = $('#day'), canvas = $('canvas'), ctx = canvas.getContext('2d')
+const data = await fetch('data.json').then(r => r.json()).catch(error=>{
+  $('output').textContent='Could not load readings. Reload to retry.'
+  throw error
+})
+for(const date of Object.keys(data[0])) day.add(new Option(Number(date.slice(-2))+' June 2020',date))
+let rows, index, left
+function inspect(i){
+  index = Math.max(0,Math.min(95,i))
+  const row = rows[index]
+  $('output').textContent = row ? row[0]+'   ·   Recorded '+row[1]+' kW   ·   Estimated '+row[2]+' kW' : 'No reading'
+}
+function draw(){
+  const samples = data[plant.selectedIndex][day.value]
+  rows = Array(96).fill(null)
+  for(const row of samples){
+    const [h,m]=row[0].split(':').map(Number)
+    rows[h*4+m/15]=row
+  }
+  const average = f => samples.reduce((sum,r)=>sum+f(r),0)/samples.length
+  const peak = k => Math.max(...samples.map(r=>r[k]))
+  $('aside').innerHTML = [['Recorded peak',peak(1)],['Estimated peak',peak(2)],['Mean absolute error',average(r=>Math.abs(r[1]-r[2]))],['Avg. air temperature',average(r=>r[3])]]
+    .map(([label,n],i)=>'<article>'+label+'<strong>'+n.toFixed(1)+(i===3?' °C':' kW')+'</strong></article>').join('')
+  const w=canvas.clientWidth, d=devicePixelRatio
+  canvas.width=w*d
+  canvas.height=290*d
+  ctx.scale(d,d)
+  left=42
+  const x=i=>left+(w-left-18)*i/96
+  const top=Math.ceil(Math.max(peak(1),peak(2))/200)*200
+  const y=n=>252-234*n/top
+  ctx.font='12px Arial'
+  ctx.fillStyle='#526d68'
+  ctx.textAlign='right'
+  for(let i=0;i<=top;i+=200){
+    ctx.fillText(i,left-9,y(i)+4)
+    ctx.fillRect(left,y(i),w-left-18,0.15)
+  }
+  ctx.textAlign='center'
+  for(let i=0;i<=96;i+=w<600?24:12) ctx.fillText(String(i/4).padStart(2,'0')+':00',x(i),279)
+  for(const k of [1,2]){
+    ctx.beginPath()
+    rows.forEach((r,i)=>{
+      if(!r)return
+      if(!rows[i-1])ctx.moveTo(x(i),y(r[k]))
+      else ctx.lineTo(x(i),y(r[k]))
+    })
+    if(k===1){
+      const gradient=ctx.createLinearGradient(0,0,0,252)
+      gradient.addColorStop(0,'#00ae8c55')
+      gradient.addColorStop(1,'#00ae8c06')
+      ctx.fillStyle=gradient
+      ctx.fill()
+    }
+    ctx.strokeStyle=k===1?'#008876':'#df8500'
+    ctx.setLineDash(k===1?[]:[6,4])
+    ctx.lineWidth=2.6
+    ctx.stroke()
+  }
+  inspect(48)
+}
+canvas.onpointermove=e=>inspect(Math.round((e.offsetX-left)*96/(canvas.clientWidth-left-18)))
+canvas.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')inspect(index+(e.key==='ArrowLeft'?-1:1))
+}
+plant.onchange=day.onchange=window.onresize=draw
+draw()
+</script>
+</html>
